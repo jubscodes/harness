@@ -1,6 +1,7 @@
 # Harness Audit Checklist
 
 Score each dimension: **✓ good · ⚠ weak · ✗ missing**. Tag fixes **[cheap]** (deterministic, do first) or **[deeper]**.
+For the *why* behind every criterion, read `references/principles.md`.
 
 ## 1. The Contract — `CLAUDE.md`
 - CLAUDE.md exists at repo root (and loads — not empty)
@@ -9,15 +10,16 @@ Score each dimension: **✓ good · ⚠ weak · ✗ missing**. Tag fixes **[chea
 - Holds *facts and rules*, not long how-to procedures (those belong in skills)
 - Build / test / run commands are stated
 - **Smell:** a section that's grown into a multi-step procedure → should be a skill
-Fixes: scaffold a 6-line Must-always / Must-never contract [cheap]; move how-to into a skill [deeper]; split language/dir-specific rules into `.claude/rules/*.md` with `paths` frontmatter [deeper].
+Fixes: scaffold a 6-line Must-always / Must-never contract [cheap]; move how-to into a skill [deeper]; split language/dir rules into `.claude/rules/*.md` with `paths` frontmatter — "specific overrides general, like CSS" [deeper].
 
 ## 2. Skills — `.claude/skills/`
-- At least one skill captures a repeated expertise (if the user explains the same thing twice, it should exist)
+- At least one skill captures a repeated expertise (explained twice → it should exist)
 - Each `description` says **WHEN to use** (third person, triggers/symptoms) — NOT what it does
 - Names are gerund / verb-first, lowercase-hyphen, no "claude"/"anthropic"
-- Large skills use **progressive disclosure**: lean `SKILL.md` orchestrator + `references/` (not a monolith)
 - No duplicated/overlapping descriptions (Claude can't pick the right one)
-Fixes: rewrite a what-it-does description into when-to-use [cheap]; split a >500-line SKILL.md into references/ [deeper]; capture an obvious repeated playbook as a new skill [deeper].
+- **Robust anatomy** for non-trivial skills (progressive disclosure): lean `SKILL.md` orchestrator + `references/` (the dominant pattern across the most-installed skills.sh skills) + `scripts/` (deterministic steps), `templates/` (starters), `rules/` (one file per rule) as needed; **keep the checklist inline** in SKILL.md
+- SKILL.md body roughly < 500 lines (split into references/ past that)
+Fixes: rewrite a what-it-does description into when-to-use [cheap]; split a monolith SKILL.md into references/ [deeper]; move exact/repeatable steps into `scripts/` [deeper].
 
 ## 3. Guides — feedforward (steer *before*)
 - Conventions / style documented (in CLAUDE.md or rules)
@@ -27,23 +29,36 @@ Fixes: add a short conventions block [cheap].
 
 ## 4. Sensors — feedback (check *after*)
 - Tests exist and run with **one command**
-- Linter + formatter configured
-- Type-checker present (if a typed language)
+- Linter + formatter configured · type-checker (if typed language)
 - CI runs the checks (`.github/workflows/`)
-- Bonus: error/CI output is **agent-friendly** — tells the agent how to fix it ("a positive kind of prompt injection")
-- **Balance:** not feedforward-only (rules, never verified) nor feedback-only (checks, no guidance)
-Fixes: state the lint/test command in CLAUDE.md so the agent self-checks [cheap]; add a CI workflow [deeper]; make a key error message instruct the fix [cheap].
+- **Computational present, not only inferential** — fast deterministic controls (tests, linters, type-checkers) before slow/expensive ones (LLM-as-judge, review agents). *Start cheap.*
+- **Shift-left ("keep quality left")** — cheap controls run pre-commit / before the agent acts; expensive ones (mutation testing, deep review) post-integration in CI
+- **Coverage across the three regulation categories** (Böckeler):
+  - *Maintainability* — style, complexity, duplication, coverage
+  - *Architecture fitness* — fitness functions / structural tests (ArchUnit, dep-cruiser) enforcing module boundaries
+  - *Behaviour / correctness* — the hardest; don't blindly trust AI-generated tests
+- **Agent-friendly output** — error/CI messages tell the agent how to fix it ("a positive kind of prompt injection")
+- **Balance** — not feedforward-only (rules, never verified) nor feedback-only (checks, no guidance)
+Fixes: state the lint/test command in CLAUDE.md so the agent self-checks [cheap]; make a key error message instruct the fix [cheap]; add structural tests for module boundaries [deeper]; add a CI workflow [deeper].
 
 ## 5. Enforcement — hooks
 - `PreToolUse` hook(s) for hard guarantees — block secrets, block edits to `.env`, lint-on-edit
 - Guardrails are **hooks, not just prose** ("a rule is only hard if a hook blocks it")
-- Config-protection: the agent can't quietly weaken linter/formatter configs to pass
+- **Config-protection** — the agent can't quietly weaken linter/formatter configs to make a check pass
 Fixes: add a pre-commit secret-scan / lint hook in `.claude/settings.json` or `.claude/hooks/` [cheap–ish].
 
-## 6. Memory & state
-- Decisions/progress captured durably (`MEMORY.md`, decision logs, ADRs)
-- State survives context resets (handoff notes, a progress/STATE file for long tasks)
-Fixes: add a `MEMORY.md` the agent reads/writes [cheap].
+## 6. Memory & State
+- **Memory** — durable decisions/progress (`MEMORY.md`, decision logs, ADRs) that survive context resets
+- **State** — long-task progress tracked (plan mode + a `STATE.md`/progress file); guards against "starts too much / stops too early / loses context between sessions"
+- Bonus: `SessionStart` / `PreCompact` hooks save & restore state across compaction
+Fixes: add a `MEMORY.md` the agent reads/writes [cheap]; add a progress/STATE file for long work [cheap].
+
+## 7. Improvement loop — does the harness get better?
+- A **ritual to encode fixes**: when the agent fails, the gap becomes a CLAUDE.md rule, a new skill, or a hook (*fail → fix the file → never again*)
+- Skills have **evals** (scenarios that prove they work) — or at least the author tests them (Claude-A writes / Claude-B uses)
+- **Drift monitoring** — recurring checks for dead code, stale tests, dependency vulns *outside* the change lifecycle
+- The harness is treated as an **ongoing engineering practice**, not a one-time config
+Fixes: add a "learnings"/decisions log the agent updates after mistakes [cheap]; add 2–3 eval scenarios for a key skill [deeper]; schedule a drift scan [deeper].
 
 ## Right tool for the job — flag misplacements
 | If the repo… | it should use… |

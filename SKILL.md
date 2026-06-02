@@ -16,16 +16,17 @@ Detect what's actually present. Check for:
 - `CLAUDE.md` (also `AGENTS.md`, `.cursor/rules`) — the always-on contract
 - `.claude/skills/*/SKILL.md` — expertise
 - `.claude/commands/`, `.claude/agents/`, `.claude/hooks/`, `.claude/settings*.json`, `.mcp.json`, `rules/`
-- **Sensors:** test setup, linter/formatter config, type-checker, CI (`.github/workflows/`)
-- **Memory:** any `MEMORY.md`, decision/progress logs, ADRs
+- **Sensors:** test setup, linter/formatter config, type-checker, CI (`.github/workflows/`); is it computational (cheap/deterministic) or only inferential?
+- **Memory & state:** `MEMORY.md`, decision/progress logs, ADRs, a `STATE.md`/plan for long tasks
+- **Improvement loop:** skill evals, a learnings log, drift scans — does the harness get better when it fails?
 
 For a large repo, spawn an **Explore subagent** to map it so you don't bloat your context.
 
 ### 2. Evaluate
-Read `references/checklist.md` now and score each dimension against it. Mark every finding **✓ good · ⚠ weak · ✗ missing**, and tag each fix **[cheap]** (deterministic, do first) or **[deeper]**.
+Read `references/checklist.md` (the criteria) **and** `references/principles.md` (the *why* + sources) now, and score each dimension against them. Mark every finding **✓ good · ⚠ weak · ✗ missing**, and tag each fix **[cheap]** (deterministic, do first) or **[deeper]**.
 
 ### 3. Report (scannable, in the terminal)
-- **Scorecard** — one line per dimension: Contract · Skills · Guides · Sensors · Enforcement · Memory
+- **Scorecard** — one line per dimension: Contract · Skills · Guides · Sensors · Enforcement · Memory & State · Improvement loop
 - **✓ Strengths** — what's already good (keep doing)
 - **⚠ / ✗ Gaps** — each with a one-line concrete fix, ordered **cheapest-deterministic first** ("start cheap")
 - **Top 3 next moves**
