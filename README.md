@@ -16,7 +16,8 @@ It's also a worked example of a **robust skill**: a lean `SKILL.md` orchestrator
 | **Guides** *(feedforward)* | conventions, specs, architecture docs that steer *before* the agent acts |
 | **Sensors** *(feedback)* | tests, linter, type-checker, CI that check *after* — and the feedforward/feedback balance |
 | **Enforcement** | `PreToolUse` **hooks** for hard guarantees (a rule is only hard if a hook blocks it) |
-| **Memory** | durable decisions/progress that survive context resets |
+| **Memory & State** | durable decisions/progress that survive context resets; long-task state |
+| **Improvement loop** | the harness *gets better* — evals, fail→fix→encode, drift monitoring |
 
 Output is a scannable **scorecard + prioritized fixes** (cheapest, most deterministic first — *start cheap*), then it offers to apply the easy ones.
 
@@ -43,7 +44,8 @@ or just ask: *"audit this repo's harness."* It scans, scores, reports, and offer
 harness-doctor/
 ├── SKILL.md              # the orchestrator — process + "load X when Y"
 └── references/
-    └── checklist.md      # the audit criteria, loaded on demand
+    ├── checklist.md      # the audit criteria, loaded on demand
+    └── principles.md     # the why + sources (Böckeler · ECC · Anthropic · skills.sh)
 ```
 
 That's the anatomy of a strong skill: the orchestrator stays lean; the depth lives one hop away.
