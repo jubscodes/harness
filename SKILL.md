@@ -1,6 +1,10 @@
 ---
 name: harness-doctor
 description: Use when evaluating a repository's Claude Code harness setup — CLAUDE.md, skills, guides/sensors, hooks, memory — to surface good practices, gaps, and prioritized fixes. Triggers when the user asks to audit their agent setup, "is my harness any good", "review my CLAUDE.md / skills", grade a repo's Claude Code config, or onboard a project to agents well.
+license: MIT
+metadata:
+  author: jubscodes
+  version: "1.0"
 ---
 
 # Harness Doctor
@@ -12,7 +16,7 @@ Framing: **Agent = Model + Harness.** Guides steer *before* the agent acts (feed
 ## Process
 
 ### 1. Scan (read, don't guess)
-Detect what's actually present. Check for:
+**Run `scripts/scan.sh [repo-dir]` first** — a fast, deterministic inventory (contract · skills · sensors · hooks · memory). Then read what it can't judge — skill *descriptions*, `CLAUDE.md` *content*. Look for:
 - `CLAUDE.md` (also `AGENTS.md`, `.cursor/rules`) — the always-on contract
 - `.claude/skills/*/SKILL.md` — expertise
 - `.claude/commands/`, `.claude/agents/`, `.claude/hooks/`, `.claude/settings*.json`, `.mcp.json`, `rules/`
