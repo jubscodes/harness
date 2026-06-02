@@ -23,12 +23,16 @@ Output is a scannable **scorecard + prioritized fixes** (cheapest, most determin
 
 ## Install
 
-**Claude Code (drop-in):**
+**One command — any agent** (Claude Code, Codex, Cursor, Gemini CLI, OpenCode…):
+```bash
+npx skills add jubscodes/harness-doctor
+```
+
+**Or drop-in for Claude Code:**
 ```bash
 git clone https://github.com/jubscodes/harness-doctor.git \
   ~/.claude/skills/harness-doctor && rm -rf ~/.claude/skills/harness-doctor/.git
 ```
-…or copy `SKILL.md` + `references/` into `.claude/skills/harness-doctor/` in any project.
 
 ## Use
 
