@@ -1,65 +1,49 @@
-# 🩺 Harness Doctor
+# harness
 
-A Claude Code **skill that audits your agent harness** — and tells you what's good, what's missing, and what to fix first.
+My agent harness: the skills, agents and scripts I use with Claude Code and other coding agents. Nothing to install as a whole. **Copy the tool you want.**
 
-> **Agent = Model + Harness.** The model is one box. *Everything else* — your `CLAUDE.md` contract, your skills, your tests and linters, your hooks — is the harness, and it's the part you build. Harness Doctor grades it.
-> Framing after Birgitta Böckeler, [*Harness Engineering*](https://martinfowler.com/articles/harness-engineering.html) (martinfowler.com).
+```bash
+git clone --depth 1 https://github.com/jubscodes/harness ~/.harness
+cp -r ~/.harness/skills/<name> ~/.claude/skills/
+```
 
-It's also a worked example of a **robust skill**: a lean `SKILL.md` orchestrator that loads `references/checklist.md` on demand (progressive disclosure). It audits the very thing it's made of.
+For one project only, copy into the project's `.claude/skills/` instead. Every skill is a folder with a `SKILL.md`, so it also works with any agent that reads [Agent Skills](https://agentskills.io).
 
-## What it checks
+## Skills
 
-| Dimension | It looks for |
+| Skill | What it does |
 |---|---|
-| **Contract** | `CLAUDE.md` exists, has hard *always/never* rules, is **< ~200 lines**, holds facts not how-to |
-| **Skills** | descriptions written **WHEN-not-WHAT**, gerund names, progressive disclosure, no overlaps |
-| **Guides** *(feedforward)* | conventions, specs, architecture docs that steer *before* the agent acts |
-| **Sensors** *(feedback)* | tests, linter, type-checker, CI that check *after* — and the feedforward/feedback balance |
-| **Enforcement** | `PreToolUse` **hooks** for hard guarantees (a rule is only hard if a hook blocks it) |
-| **Memory & State** | durable decisions/progress that survive context resets; long-task state |
-| **Improvement loop** | the harness *gets better* — evals, fail→fix→encode, drift monitoring |
+| [harness-doctor](skills/harness-doctor) | Audits a repo's agent harness: CLAUDE.md, skills, hooks, memory, guides and sensors. |
+| [claude-memory-graph](skills/claude-memory-graph) | Turns every Claude Code memory into one offline, interactive HTML graph. [Live demo](https://jubs.studio/claude-memory-graph/). |
+| [housekeeping](skills/housekeeping) | Evidence-based git and machine cleanup: proves what's merged before removing worktrees and branches. |
+| [design-inspiration](skills/design-inspiration) | Finds visual references (Awwwards, Pinterest, Dribbble, Mobbin and more) and builds a self-contained moodboard. |
 
-Output is a scannable **scorecard + prioritized fixes** (cheapest, most deterministic first — *start cheap*), then it offers to apply the easy ones.
+### Design expertise (from [get-shit-pretty](https://github.com/jubscodes/get-shit-pretty))
 
-## Install
+Standalone design skills. They work on their own and get sharper inside a GSP project.
 
-**One command — any agent** (Claude Code, Codex, Cursor, Gemini CLI, OpenCode…):
-```bash
-npx skills add jubscodes/harness-doctor
-```
+| Skill | What it does |
+|---|---|
+| [gsp-color](skills/gsp-color) | Color systems: palettes, contrast, semantic mapping, dark mode. |
+| [gsp-typography](skills/gsp-typography) | Type systems: scale, pairing, fluid type, vertical rhythm. |
+| [gsp-visuals](skills/gsp-visuals) | Visual direction: imagery, 3D, video, textures. |
+| [gsp-icons](skills/gsp-icons) | Icon systems: library, sizing, containers, custom SVG. |
+| [gsp-logo](skills/gsp-logo) | Logo directions: concepts, variations, usage rules. |
+| [gsp-accessibility](skills/gsp-accessibility) | Accessibility audits: contrast, tokens, screens, code, compliance statement. Uses the [auditor agent](agents/gsp-accessibility-auditor.md). |
+| [gsp-style](skills/gsp-style) | Applies a design style preset: tokens and foundations without the full branding pipeline. |
 
-**Or drop-in for Claude Code:**
-```bash
-git clone https://github.com/jubscodes/harness-doctor.git \
-  ~/.claude/skills/harness-doctor && rm -rf ~/.claude/skills/harness-doctor/.git
-```
+Source of truth for these is get-shit-pretty; `scripts/sync-gsp.sh` refreshes them.
 
-## Use
-
-In any repo:
-```
-/harness-doctor
-```
-or just ask: *"audit this repo's harness."* It scans, scores, reports, and offers fixes.
-
-## How it's built
+## Layout
 
 ```
-harness-doctor/
-├── SKILL.md              # the orchestrator — process + "load X when Y"
-└── references/
-    ├── checklist.md      # the audit criteria, loaded on demand
-    └── principles.md     # the why + sources (Böckeler · ECC · Anthropic · skills.sh)
+skills/<name>/SKILL.md   one folder per skill
+agents/                  subagents some skills use
+scripts/                 maintenance scripts for this repo
 ```
 
-That's the anatomy of a strong skill: the orchestrator stays lean; the depth lives one hop away.
-
-## Credits
-
-- **Harness Engineering** framing — Birgitta Böckeler / Thoughtworks · https://martinfowler.com/articles/harness-engineering.html
-- **When to use what / skill best practices** — Claude Code docs · https://code.claude.com/docs
-- Built by [Jubs](https://jubs.studio) — `get-shit-pretty` author, product engineer.
+More kinds of tools (commands, hooks, CLAUDE.md patterns) land here as they're ready.
 
 ## License
 
-MIT © Julia Hoffmann Buratto
+MIT
