@@ -54,7 +54,7 @@ That's the anatomy of a strong skill: the orchestrator stays lean; the depth liv
 
 - **Harness Engineering** framing — Birgitta Böckeler / Thoughtworks · https://martinfowler.com/articles/harness-engineering.html
 - **When to use what / skill best practices** — Claude Code docs · https://code.claude.com/docs
-- Built by [Jubs](https://jubs.studio) — `get-shit-pretty` author, product engineer.
+- Built by [Julia Buratto](https://juliaburatto.com), `get-shit-pretty` author and software engineer.
 
 ## License
 
