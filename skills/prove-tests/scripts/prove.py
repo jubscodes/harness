@@ -29,6 +29,8 @@ RAN_SOMETHING = re.compile(
     r"^ok\s+\S+(?!.*\[no test)|\b[1-9]\d* (?:passed|passing|runs|examples)\b|\bRan [1-9]|^\S?\s*tests [1-9]", re.M)
 # On their own these match any failure, so they do not show that the right thing broke.
 TOO_BROAD = re.compile(r"\W*(?:\w*error|assert\w*|exception|expected|fail(?:s|ed|ure|ures)?|panicked|not ok)\W*", re.I)
+# A passing test can have "error" in its name.
+PASSED = re.compile(r"\s*(?:[\u2713\u2714\u221a]|ok |PASS|--- PASS)")
 MESSAGE = re.compile(r"\w*(?:Error|Exception)\b|\b(?:expected|actual|received|assert\w*|panicked|fail\w*|got)\b", re.I)
 
 
@@ -177,8 +179,9 @@ def failure(output, clean, limit=16):
     lines = output.strip().splitlines()
     before, keep = set(clean.splitlines()), []
     for n, line in enumerate(lines):
-        if line.strip() and line not in before and MESSAGE.search(line):
-            keep += [k for k in range(n, min(n + 3, len(lines))) if k not in keep and lines[k].strip()]
+        if line.strip() and line not in before and MESSAGE.search(line) and not PASSED.match(line):
+            keep += [k for k in range(n, min(n + 3, len(lines))) if k not in keep and lines[k].strip()
+                     and not PASSED.match(lines[k])]
     keep = [k for k in keep[:limit] if k < len(lines) - 8]
     shown = [lines[k] for k in keep] + (["..."] if keep else []) + lines[-8 if keep else -15:]
     return "\n".join("    " + line[:300] for line in shown)

@@ -83,7 +83,7 @@ class ProveTest(unittest.TestCase):
 
     def test_unclear_shows_the_message_above_a_long_report(self):
         (self.dir / "check.py").write_text(TEST.replace("print('ok')", "") + "")
-        noisy = f"{sys.executable} check.py; code=$?; for i in $(seq 40); do echo row $i; done; exit $code"
+        noisy = f"{sys.executable} check.py; code=$?; for i in $(seq 40); do echo row $i; echo \"  \u2713 handles error $i\"; done; exit $code"
         code, out = self.prove(self.item(expect="nothing like it"), test=noisy)
         self.assertEqual(code, 1, out)
         self.assertIn("AssertionError: order above the limit", out)
