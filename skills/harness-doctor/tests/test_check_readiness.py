@@ -34,6 +34,17 @@ CASES = {
     "tests_makefile": (cr.check_tests, {"Makefile": "test:\n\tgo test ./...\n"}, "YES"),
     "tests_makefile_variable": (cr.check_tests, {"Makefile": "test := 1\n"}, "NO"),
 
+    "tests_gradle": (cr.check_tests, {"gradlew": "", "app/src/test/java/a/CartTest.kt": ""}, "YES"),
+    "tests_gradle_template_without_tests": (cr.check_tests, {"gradlew": "", "app/src/main/Cart.kt": ""}, "NO"),
+    "tests_swift_app_without_command": (cr.check_tests, {"App/Tests/CartTests.swift": ""}, "LOOK"),
+    "tests_rails": (cr.check_tests, {"bin/rails": "", "test/models/cart_test.rb": ""}, "YES"),
+    "tests_elixir": (cr.check_tests, {"mix.exs": "", "test/cart_test.exs": ""}, "YES"),
+    "tests_powershell": (cr.check_tests, {"tests/Cart.Tests.ps1": ""}, "LOOK"),
+    "tests_capital_justfile": (cr.check_tests, {"Justfile": "test *args:\n    go test ./...\n"}, "YES"),
+
+    "told_gradle_module_task": (cr.check_told, {"gradlew": "", "a/CartTest.kt": "", "CLAUDE.md": "`./gradlew :app:testDebugUnitTest`"}, "YES"),
+    "told_gradle_build_only": (cr.check_told, {"gradlew": "", "a/CartTest.kt": "", "CLAUDE.md": "`./gradlew build`"}, "NO"),
+    "told_another_command": (cr.check_told, {"package.json": pkg(test="x"), "CLAUDE.md": "`go test ./...`"}, "LOOK"),
     "told_in_contract": (cr.check_told, {"package.json": pkg(test="x"), "CLAUDE.md": "Run `npm test`."}, "YES"),
     "told_in_agents": (cr.check_told, {"package.json": pkg(test="x"), "AGENTS.md": "Run `pnpm run test`."}, "YES"),
     "told_word_only": (cr.check_told, {"package.json": pkg(test="x"), "CLAUDE.md": "Always test your work."}, "NO"),
@@ -44,6 +55,7 @@ CASES = {
 
     "recipe_verify_skill": (cr.check_recipe, {"package.json": pkg(dev="x"), ".claude/skills/verify/SKILL.md": "x"}, "YES"),
     "recipe_run_skill_nested": (cr.check_recipe, {"apps/web/.claude/skills/run-web/SKILL.md": "x"}, "YES"),
+    "recipe_run_tests_is_not_opening_the_app": (cr.check_recipe, {"package.json": pkg(dev="x"), ".claude/skills/run-tests/SKILL.md": "x"}, "NO"),
     "recipe_other_skill": (cr.check_recipe, {"package.json": pkg(dev="x"), ".claude/skills/pdf/SKILL.md": "x"}, "NO"),
     "recipe_browser_tests_start_app": (cr.check_recipe, {"playwright.config.ts": SERVER, "e2e/home.spec.ts": "test()"}, "YES"),
     "recipe_browser_tests_need_login": (cr.check_recipe, {"playwright.config.ts": SERVER, "e2e/home.spec.ts": "fill(process.env.PASSWORD)"}, "LOOK"),
@@ -59,9 +71,12 @@ CASES = {
     "ci_tests_on_pr": (cr.check_ci, {".github/workflows/ci.yml": PR_TEST}, "YES"),
     "ci_tests_on_push_only": (cr.check_ci, {".github/workflows/ci.yml": PR_TEST.replace("pull_request", "push")}, "NO"),
     "ci_test_only_in_comment": (cr.check_ci, {".github/workflows/ci.yml": PR_TEST.replace("- run: npm test", "- run: echo hi # npm test")}, "LOOK"),
+    "ci_linter_only": (cr.check_ci, {".github/workflows/ci.yml": PR_TEST.replace("npm test", "uv run ruff check")}, "LOOK"),
+    "ci_gradle": (cr.check_ci, {".github/workflows/ci.yml": PR_TEST.replace("npm test", "./gradlew testDebugUnitTest")}, "YES"),
     "ci_inline_trigger": (cr.check_ci, {".github/workflows/ci.yml": PR_TEST.replace("on:\n  pull_request:", "on: [push, pull_request]")}, "YES"),
 
     "principles_all": (cr.check_principles, {"docs/PRODUCT.md": "x", "docs/DESIGN.md": "x", "docs/SECURITY.md": "## Threat model"}, "YES"),
+    "principles_none": (cr.check_principles, {"README.md": "x"}, "NO"),
     "principles_security_is_a_contact_page": (cr.check_principles, {"docs/PRODUCT.md": "x", "docs/DESIGN.md": "x", "SECURITY.md": "Email us."}, "LOOK"),
     "principles_in_a_skill": (cr.check_principles, {"docs/PRODUCT.md": "x", ".claude/skills/a/design.md": "x", "docs/SECURITY.md": "threat"}, "LOOK"),
 }
@@ -91,7 +106,7 @@ class Readiness(unittest.TestCase):
             with self.subTest(named=named), tempfile.TemporaryDirectory() as tmp:
                 build(tmp, {".github/workflows/weekly.yml": text})
                 status, detail = cr.check_upkeep(cr.Repo(tmp))
-                self.assertEqual((status, "weekly.yml" in detail), ("LOOK", named))
+                self.assertEqual((status, "weekly.yml" in detail), ("LOOK" if named else "NO", named))
 
     def test_a_recipe_that_is_not_committed_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:

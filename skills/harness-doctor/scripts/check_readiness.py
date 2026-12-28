@@ -24,7 +24,7 @@ SKIP_DIRS = {".git", "node_modules", "vendor", "dist", "build", ".next", ".venv"
 # Copies and samples of other projects say nothing about this one.
 NOT_THIS_REPO = re.compile(r"(^|/)(fixtures?|examples?|_?templates?|node_modules|vendor|third_party|testdata)/")
 
-RECIPE = re.compile(r"(^|/)\.(claude|agents)/skills/(verify|run-[^/]+)/SKILL\.md$")
+RECIPE = re.compile(r"(^|/)\.(claude|agents)/skills/(verify|run-(?!(?:unit-?)?tests?/|lint|evals?/|checks?/)[^/]+)/SKILL\.md$")
 BROWSER_CONFIG = re.compile(r"(^|/)(playwright|cypress)[\w.-]*\.config\.[cm]?[jt]s$|(^|/)cypress\.config\.[cm]?[jt]s$")
 TEST_SCRIPT = re.compile(r"^(test|check|verify)([:_-].+)?$")
 APP_SCRIPT = re.compile(r"^(dev|start|serve|preview)$")
@@ -32,7 +32,21 @@ ACCOUNT_NAME = re.compile(r"(SECRET|TOKEN|PASSWORD|API_?KEY|PRIVATE_KEY|CLIENT_I
 LOGIN = re.compile(r"storageState|PASSWORD|\bOTP\b|auth\.setup", re.I)
 TEST_RUN = re.compile(
     r"\b(vitest|jest|pytest|playwright|cypress|mocha|rspec|phpunit|tox|ctest)\b|\b(cargo|go|swift|dotnet|mix|deno|make|gradlew?|mvn)\b.*\btest\b"
-    r"|\b(npm|pnpm|yarn|bun|bunx|npx|turbo|nx|uv|poetry|just|task)\b.*\b(test|check)", re.I)
+    r"|\b(npm|pnpm|yarn|bun|bunx|npx|turbo|nx|just|task)\b.*\b(test|check)|\b(uv|poetry)\b.*\btest"
+    r"|\bgradlew?\b.*test|\bmvnw?\b.*\bverify\b|\b(rails|rake)\s+test|\bxcodebuild\b.*\btest|\bunittest\b|\bbats\s|Invoke-(\w*)Pester", re.I)
+TEST_FILE = re.compile(
+    r"\.(test|spec)\.[cm]?[jt]sx?$|(^|/)test_[^/]*\.py$|_test\.(py|go|dart|exs|rb)$|_spec\.rb$|\.Tests\.ps1$|\.bats$"
+    r"|(Test|Tests|Spec)\.(kts?|java|swift|cs|scala|groovy|php)$")
+# Standard root commands: (file at the root, command to show, how the docs may write it).
+STANDARD = (
+    (r"^Package\.swift$", "swift test", r"swift test|xcodebuild\b.*\btest"),
+    (r"^(gradlew|build\.gradle(\.kts)?)$", "./gradlew test", r"\bgradlew?\b.*test"),
+    (r"^(mvnw|pom\.xml)$", "mvn test", r"\bmvnw?\b.*\b(test|verify)\b"),
+    (r"^mix\.exs$", "mix test", r"\bmix test\b"),
+    (r"^bin/rails$", "bin/rails test", r"\brails test\b|\brspec\b"),
+    (r"^Rakefile$", "rake", r"\brake\b|\brspec\b"),
+    (r"^[^/]+\.slnx?$", "dotnet test", r"\bdotnet test\b"),
+)
 SCHEDULE = re.compile(r"^\s+schedule:\s*(#.*)?$", re.M)
 PULL_REQUEST = re.compile(r"^\s*(-\s*)?pull_request(_target)?\s*:?\s*(#.*)?$|^on:.*\bpull_request\b", re.M)
 
@@ -92,7 +106,7 @@ def test_command(repo):
     names = [n for n in names if n in ("test", "check", "verify")] or names
     if names:
         return [f"package.json: {n}" for n in names], names
-    for path in ("Makefile", "justfile", "Taskfile.yml"):
+    for path in ("Makefile", "justfile", "Justfile", "Taskfile.yml"):
         if path in repo.files and re.search(r"^\s*(test|check)\b[^=\n]*:(?!=)", repo.read(path), re.M):
             return [f"{path}: test"], ["test"]
     for path, word in (("Cargo.toml", "cargo test"), ("go.mod", "go test")):
@@ -100,6 +114,10 @@ def test_command(repo):
             return [word], [word]
     if {"pyproject.toml", "setup.py", "tox.ini", "pytest.ini"} & set(repo.files) and repo.match(r"(^|/)test_[^/]*\.py$|_test\.py$"):
         return ["Python tests"], ["pytest", "unittest", "tox"]
+    if repo.match(TEST_FILE):          # these files also exist in projects without a single test
+        for path, shown, written in STANDARD:
+            if any(re.search(path, f) for f in repo.files):
+                return [shown], [re.compile(written)]
     return [], []
 
 
@@ -107,7 +125,7 @@ def check_tests(repo):
     shown, _ = test_command(repo)
     if shown:
         return "YES", some(shown)
-    loose = repo.match(r"\.(test|spec)\.[cm]?[jt]sx?$|(^|/)test_[^/]*\.py$|_test\.(py|go)$")
+    loose = repo.match(TEST_FILE)
     if loose:
         return "LOOK", f"{len(loose)} test files, but no one command at the root that runs them"
     return "NO", "no test files and no test command"
@@ -116,22 +134,25 @@ def check_tests(repo):
 def check_told(repo):
     _, words = test_command(repo)
     contract = [f for f in ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md") if f in repo.files]
+    code = {f: "\n".join(re.findall(r"`[^`\n]+`|^```.*?^```", repo.read(f), re.S | re.M)) for f in contract}
+    named = [f for f in contract if any("test" in m.group().lower() for m in TEST_RUN.finditer(code[f]))]
     if not words:
-        code = {f: "\n".join(re.findall(r"`[^`\n]+`|^```.*?^```", repo.read(f), re.S | re.M)) for f in contract}
-        named = [f for f in contract if TEST_RUN.search(code[f])]
         if named:
             return "LOOK", f"{some(named)} names a test command, but no root command was found to compare it with"
         return "NO", "no instruction file names a test command, and there is none at the root"
 
     def names_it(path):
         # A script name alone ("test", "check") is an ordinary word, so ask for the runner before it.
-        return any(re.search(r"\b(npm|pnpm|yarn|bun|make|just|task|turbo)\b[^\n`]*\b" + re.escape(w) + r"\b"
+        return any(w.search(repo.read(path)) if isinstance(w, re.Pattern) else
+                   re.search(r"\b(npm|pnpm|yarn|bun|make|just|task|turbo)\b[^\n`]*\b" + re.escape(w) + r"\b"
                              if w.isidentifier() or ":" in w or "-" in w else re.escape(w), repo.read(path))
                    or (w in ("pytest", "unittest", "tox") and w in repo.read(path)) for w in words)
 
     told = [f for f in contract if names_it(f)]
     if told:
         return "YES", some(told)
+    if named:
+        return "LOOK", f"{some(named)} names a test command, but not the one found at the root ({some(test_command(repo)[0], 1)})"
     where = "it is only in the README, which Claude Code does not load by itself" if any(
         names_it(f) for f in repo.match(r"^README(\.\w+)?$")) else "no instruction file or README names it"
     return "LOOK" if "README," in where else "NO", (f"{contract[0]} does not say how to run the tests; {where}" if contract
@@ -149,7 +170,8 @@ def check_recipe(repo):
         return "YES", some(recipes)
     if repo.is_git:
         local = [p.relative_to(repo.root).as_posix() for d in ("verify", "run-*")
-                 for p in repo.root.glob(f".claude/skills/{d}/SKILL.md")]
+                 for p in repo.root.glob(f".claude/skills/{d}/SKILL.md")
+                 if RECIPE.search(p.relative_to(repo.root).as_posix())]
         if local:
             return "LOOK", f"{some(local)} exists here but is not committed, so a fresh clone won't have it"
     configs = repo.match(BROWSER_CONFIG)
@@ -221,17 +243,16 @@ def check_principles(repo):
             lacks.append(kind)
     if not lacks:
         return "YES", some(has)
-    text = f"no file named for: {', '.join(lacks)}"
-    if has:
-        text = f"found {some(has)}; {text}"
-    return "LOOK", text + ". They may live under another name, or this repo may not need them"
+    if not has:
+        return "NO", "no product, design or threat model file by those names. They may have another name, or this repo may not need them"
+    return "LOOK", f"found {some(has)}; no file named for: {', '.join(lacks)}"
 
 
 def check_upkeep(repo):
     found = [f for f in repo.match(r"^\.github/workflows/[^/]+\.ya?ml$") if SCHEDULE.search(repo.read(f))]
     found += repo.match(r"^\.github/dependabot\.ya?ml$|^(\.github/)?renovate\.json5?$|^\.renovaterc(\.json)?$")
     note = "Claude's own scheduled tasks are not stored in the repo, so ask"
-    return ("LOOK", f"{some(found, 4)}: read what each covers. {note}") if found else ("LOOK", f"none in the repo. {note}")
+    return ("LOOK", f"{some(found, 4)}: read what each covers. {note}") if found else ("NO", f"none in the repo. {note}")
 
 
 CHECKS = [

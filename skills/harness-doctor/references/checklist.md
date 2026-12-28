@@ -61,7 +61,7 @@ Fixes: add a `MEMORY.md` the agent reads/writes [cheap]; add a progress/STATE fi
 Fixes: add a "learnings"/decisions log the agent updates after mistakes [cheap]; add 2–3 eval scenarios for a key skill [deeper]; schedule a drift scan [deeper].
 
 ## 8. Ready to work alone — what a fresh clone gives an agent
-A cloud session or a scheduled run starts from a fresh clone: no `.env`, no login, nobody to ask. `scan.sh` ends with seven answers. **YES** means a file is there, not that it works. **LOOK** is yours to settle:
+A cloud session or a scheduled run starts from a fresh clone: no `.env`, no login, nobody to ask. `scan.sh` ends with seven answers. **YES** means a file is there, not that it works. **LOOK** is yours to settle. **NO** goes by file names, so check that the thing isn't there under another name:
 - **Told the command** — only in the README? Claude Code loads `CLAUDE.md`, not the README. One line pointing to it is enough
 - **A way to open the app** — tests prove the code, not the screen. If browser tests need a login, find out which screens work without one, and say so in the recipe
 - **Private accounts** — for each blank key: is there a local stand-in, a test account, or a part of the app that runs without it? Never put a production key in the environment to turn this into a YES
