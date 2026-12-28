@@ -12,6 +12,7 @@ plan.json is a list of breaks. Each is one edit, or a file put back to an older 
       "from_ref": "origin/main", "expect": "expected 2, got 1"}]
 
 `expect` is text the failing run must print, so a syntax error cannot pass as proof.
+For a break that must make the code hang, write "expect_timeout": true instead.
 Every file is restored after its run. Standard library only; macOS and Linux.
 Exit: 0 every break was caught, 1 at least one was not, 2 nothing could be judged.
 """
@@ -19,6 +20,16 @@ import argparse, json, os, pathlib, re, signal, subprocess, sys, tempfile, time
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 TIMEOUT = "timeout"
+
+# Some runners exit 0 when they found no tests. Then every break would look MISSED.
+RAN_NOTHING = re.compile(
+    r"\[no test files\]|\[no tests to run\]|^test result: ok\. 0 passed|\bRan 0 tests\b|\b0 runs, 0 assertions"
+    r"|\b0 examples, 0 failures|^\s*0 passing\b|^\S?\s*tests 0$|^\W*No tests? (?:files )?found\b", re.M)
+RAN_SOMETHING = re.compile(
+    r"^ok\s+\S+(?!.*\[no test)|\b[1-9]\d* (?:passed|passing|runs|examples)\b|\bRan [1-9]|^\S?\s*tests [1-9]", re.M)
+# On their own these match any failure, so they do not show that the right thing broke.
+TOO_BROAD = re.compile(r"\W*(?:\w*error|assert\w*|exception|expected|fail(?:s|ed|ure|ures)?|panicked|not ok)\W*", re.I)
+MESSAGE = re.compile(r"\w*(?:Error|Exception)\b|\b(?:expected|actual|received|assert\w*|panicked|fail\w*|got)\b", re.I)
 
 
 class Stop(Exception):
@@ -79,9 +90,15 @@ def load(source):
         edit = {"old", "new"} <= item.keys()
         if edit == ("from_ref" in item):
             raise Stop(f"break {n} needs either `old` and `new`, or `from_ref`")
-        for key in ("name", "file", "expect", *(("old", "new") if edit else ("from_ref",))):
+        hangs = item.get("expect_timeout", False)
+        if hangs not in (True, False) or (hangs and "expect" in item):
+            raise Stop(f"break {n} needs either `expect` as text, or `expect_timeout`: true")
+        for key in ("name", "file", *(() if hangs else ("expect",)), *(("old", "new") if edit else ("from_ref",))):
             if not isinstance(item.get(key), str) or (key != "new" and not item[key].strip()):
                 raise Stop(f"break {n} needs `{key}` as text")
+        if not hangs and TOO_BROAD.fullmatch(item["expect"]):
+            raise Stop(f"break {n}: `expect` is \"{item['expect']}\", which any failure prints. "
+                       "Use the part of the message that names what broke")
     return plan
 
 
@@ -95,12 +112,17 @@ def restore(path, original, mutant):
     raise Stop(f"{path} changed while the tests ran, so it was left alone. The original is in {copy.name}")
 
 
-def judge(code, output, expect):
+def judge(code, output, item):
+    if item.get("expect_timeout"):
+        if code == TIMEOUT:
+            return "CAUGHT", ""
+        return ("MISSED", "the tests still pass with the code broken") if code == 0 else (
+            "UNCLEAR", "the run failed, but it did not hang")
     if code == TIMEOUT:
-        return "UNCLEAR", "the run timed out"
+        return "UNCLEAR", "the run timed out. If the break should hang, use `expect_timeout`"
     if code == 0:
         return "MISSED", "the tests still pass with the code broken"
-    if expect not in output:
+    if item["expect"] not in output:
         return "UNCLEAR", "the run failed, but not with the expected text"
     return "CAUGHT", ""
 
@@ -118,8 +140,10 @@ def prove(command, plan, limit):
     code, clean = run(command, limit)
     if code != 0:
         raise Stop(f"the tests must pass before anything is broken (exit {code}):\n{tail(clean)}")
+    if RAN_NOTHING.search(clean) and not RAN_SOMETHING.search(clean):
+        raise Stop(f"the command passed without running any test, so it can't catch anything:\n{tail(clean)}")
     for item in plan:
-        if item["expect"] in clean:
+        if item.get("expect", "\0") in clean:
             raise Stop(f"{item['name']}: `expect` is also printed when the tests pass, so it proves nothing. "
                        "Use the assertion message")
 
@@ -133,17 +157,31 @@ def prove(command, plan, limit):
             code, output = run(command, limit)
         finally:
             restore(path, original, mutant)
-        verdict, why = judge(code, output, item["expect"])
+        verdict, why = judge(code, output, item)
         results.append(verdict)
         print(f"{verdict:8}{item['name']} ({time.time() - started:.1f}s){': ' + why if why else ''}", flush=True)
         if verdict == "UNCLEAR":
-            print(tail(output), flush=True)
+            print(failure(output, clean), flush=True)
 
     code, output = run(command, limit)
     if code != 0:
         raise Stop(f"files are restored, but the tests no longer pass (exit {code}):\n{tail(output)}")
+    if set(results) == {"MISSED"}:
+        print("Every break was missed. Check that the command runs the tests you mean, and that they reach this code.")
     print(f"{results.count('CAUGHT')} of {len(results)} breaks caught. Files restored, tests pass.")
     return 0 if set(results) == {"CAUGHT"} else 1
+
+
+def failure(output, clean, limit=16):
+    """The lines that look like the failure message, then the end of the output."""
+    lines = output.strip().splitlines()
+    before, keep = set(clean.splitlines()), []
+    for n, line in enumerate(lines):
+        if line.strip() and line not in before and MESSAGE.search(line):
+            keep += [k for k in range(n, min(n + 3, len(lines))) if k not in keep and lines[k].strip()]
+    keep = [k for k in keep[:limit] if k < len(lines) - 8]
+    shown = [lines[k] for k in keep] + (["..."] if keep else []) + lines[-8 if keep else -15:]
+    return "\n".join("    " + line[:300] for line in shown)
 
 
 def tail(output, lines=15):

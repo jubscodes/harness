@@ -54,6 +54,41 @@ class ProveTest(unittest.TestCase):
         self.assertIn("timed out", out)
         self.assertEqual(self.code.read_text(), CODE)
 
+    def test_expected_hang_is_caught(self):
+        hang = self.item(new="[0 for _ in iter(int, 1)]", expect_timeout=True)
+        del hang["expect"]
+        code, out = self.prove(hang, extra=("--timeout", "2"))
+        self.assertEqual(code, 0, out)
+        code, out = self.prove({**hang, "new": "True"}, {**hang, "new": "total < limit"})
+        self.assertIn("UNCLEAR limit", out)
+        self.assertIn("MISSED  limit", out)
+
+    def test_command_that_runs_no_tests_stops(self):
+        for text in ("ok  \tm/a\t0.01s [no tests to run]", "?   \tm/a\t[no test files]",
+                     "test result: ok. 0 passed; 0 failed", "0 runs, 0 assertions, 0 failures", "\u2139 tests 0",
+                     "No test files found, exiting with code 0", "Ran 0 tests in 0.000s"):
+            code, out = self.prove(self.item(), test=f"printf '%s\\n' '{text}'")
+            self.assertEqual(code, 2, text + out)
+            self.assertIn("without running any test", out)
+
+    def test_an_empty_package_beside_a_tested_one_is_fine(self):
+        for text in ("?   \tm/a\t[no test files]\nok  \tm/b\t0.01s", "ok  \tm/b\t(cached)\n?   \tm/a\t[no test files]",
+                     "test result: ok. 0 passed; 0 failed\ntest result: ok. 12 passed; 0 failed"):
+            code, out = self.prove(self.item(), test=f"printf '%s\\n' '{text}'; {sys.executable} check.py")
+            self.assertEqual(code, 0, text + out)
+
+    def test_all_missed_asks_to_check_the_command(self):
+        self.assertIn("Every break was missed", self.prove(self.item(), test="echo fine")[1])
+        self.assertNotIn("Every break", self.prove(self.item())[1])
+
+    def test_unclear_shows_the_message_above_a_long_report(self):
+        (self.dir / "check.py").write_text(TEST.replace("print('ok')", "") + "")
+        noisy = f"{sys.executable} check.py; code=$?; for i in $(seq 40); do echo row $i; done; exit $code"
+        code, out = self.prove(self.item(expect="nothing like it"), test=noisy)
+        self.assertEqual(code, 1, out)
+        self.assertIn("AssertionError: order above the limit", out)
+        self.assertNotIn("row 20", out)
+
     def test_red_before_the_break_stops(self):
         self.code.write_text(CODE.replace("<=", ">="))
         code, out = self.prove(self.item(old="total >= limit"))
@@ -69,6 +104,8 @@ class ProveTest(unittest.TestCase):
         ran = self.dir / "ran"
         for bad, why in [(self.item(old="nowhere"), "found 0"), (self.item(old="l"), "exactly once"),
                          (self.item(new="total <= limit"), "changes nothing"), (self.item(expect=" "), "`expect`"),
+                         (self.item(expect="AssertionError:"), "any failure prints"), (self.item(expect="--- FAIL:"), "any failure"),
+                         (self.item(expect_timeout=True), "either `expect`"),
                          (self.item(from_ref="HEAD"), "either"), (self.item(file="none.py"), "no file")]:
             code, out = self.prove(self.item(), bad, test=f"touch {ran}")
             self.assertEqual(code, 2, out)

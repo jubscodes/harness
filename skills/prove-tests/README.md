@@ -12,7 +12,7 @@ MISSED  limit moved by one (1.1s): the tests still pass with the code broken
 
 ## What makes a result count
 
-- The tests must pass before anything is broken.
+- The tests must pass before anything is broken, and at least one must run. The script recognizes the "no tests" messages of common runners.
 - The failure must print the text you predicted, so a syntax error is not proof.
 - Files are restored after every break, also on Ctrl-C, a timeout or a normal kill. If someone else edits the file during the run, their edit stays and the original is saved to a temporary file.
 
