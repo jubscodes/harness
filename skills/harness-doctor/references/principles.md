@@ -9,7 +9,7 @@ A control is a guide or a sensor by **when it runs, not which tool**: a linter p
 — Birgitta Böckeler, *Harness Engineering*, https://martinfowler.com/articles/harness-engineering.html
 
 ## Contract & rules
-`CLAUDE.md` is the always-on **contract**: short (**< ~200 lines**), hard *always/never* constraints, **facts not how-to**. As rules grow, **layer** them (`.claude/rules/` common + per-language; *"specific overrides general — like CSS specificity"*). **Rules tell WHAT; skills tell HOW.** A rule is only hard if a **hook** blocks it (prose is a request); **protect configs** so the agent can't weaken a check to pass.
+`CLAUDE.md` is the always-on **contract**: short (**< ~200 lines**), hard *always/never* constraints, **facts not how-to**. As rules grow, **layer** them (`.claude/rules/` common + per-language; *"specific overrides general — like CSS specificity"*). **Rules tell WHAT; skills tell HOW.** A rule is only hard if a **hook** blocks it (prose is a request), and you have seen it block: by default Claude Code carries on when a hook crashes or times out (https://code.claude.com/docs/en/hooks); **protect configs** so the agent can't weaken a check to pass.
 — ECC, https://github.com/affaan-m/ECC
 
 ## Skill quality & anatomy

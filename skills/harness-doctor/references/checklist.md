@@ -44,8 +44,14 @@ Fixes: state the lint/test command in CLAUDE.md so the agent self-checks [cheap]
 ## 5. Enforcement — hooks
 - `PreToolUse` hook(s) for hard guarantees — block secrets, block edits to `.env`, lint-on-edit
 - Guardrails are **hooks, not just prose** ("a rule is only hard if a hook blocks it")
+- **The guard blocks when it fails, not only when it works.** `scan.sh` lists each `PreToolUse` guard (or run `scripts/check_guards.py`). Two separate ways to let the action through:
+  - *It fails*: a crash, timeout, missing script or exit 1 does not block. Only exit 2 or a `deny` does, unless the hook sets `"onFailure": "block"` (Claude Code 2.1.295 or later; no effect on `async` hooks)
+  - *It handles its own error and exits 0*: `|| exit 0`, `except: sys.exit(0)`, `catch {}`, or `CMD=$(jq …)` with no check. `onFailure` can't catch this, because nothing failed
+- **Reading the scan** — *FAILS OPEN* names the setting or line that lets the action through. *CHECK BY HAND* is a line to read: about half of sound guards get one, so read it before reporting it. *No problem found* is not proof
+- **Proof** — with the user's OK, feed the guard an event it can't read: `echo '{not json' | .claude/hooks/guard.sh; echo $?` should print 2 (any non-zero code will do if `onFailure` is `"block"`). Read the script first, since this runs it
+- Some guards fail open on purpose, so work never stops on a broken hook. Fine for a style nudge. For money, secrets or production, ask
 - **Config-protection** — the agent can't quietly weaken linter/formatter configs to make a check pass
-Fixes: add a pre-commit secret-scan / lint hook in `.claude/settings.json` or `.claude/hooks/` [cheap–ish].
+Fixes: add `"onFailure": "block"` to each guard that must hold [cheap]; make unreadable input refuse, as in `CMD=$(jq -er '.tool_input.command // ""') || exit 2` [cheap]; add a pre-commit secret-scan / lint hook in `.claude/settings.json` or `.claude/hooks/` [cheap–ish].
 
 ## 6. Memory & State
 - **Memory** — durable decisions/progress (`MEMORY.md`, decision logs, ADRs) that survive context resets
