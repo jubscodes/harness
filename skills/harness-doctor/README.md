@@ -15,7 +15,7 @@ It's also a worked example of a **robust skill**: a lean `SKILL.md` orchestrator
 | **Skills** | descriptions written **WHEN-not-WHAT**, gerund names, progressive disclosure, no overlaps |
 | **Guides** *(feedforward)* | conventions, specs, architecture docs that steer *before* the agent acts |
 | **Sensors** *(feedback)* | tests, linter, type-checker, CI that check *after* — and the feedforward/feedback balance |
-| **Enforcement** | `PreToolUse` **hooks** for hard guarantees (a rule is only hard if a hook blocks it) |
+| **Enforcement** | `PreToolUse` **hooks** for hard guarantees (a rule is only hard if a hook blocks it), and whether each guard **still blocks when it fails** |
 | **Memory & State** | durable decisions/progress that survive context resets; long-task state |
 | **Improvement loop** | the harness *gets better* — evals, fail→fix→encode, drift monitoring |
 
@@ -43,9 +43,13 @@ or just ask: *"audit this repo's harness."* It scans, scores, reports, and offer
 ```
 harness-doctor/
 ├── SKILL.md              # the orchestrator — process + "load X when Y"
-└── references/
-    ├── checklist.md      # the audit criteria, loaded on demand
-    └── principles.md     # the why + sources (Böckeler · ECC · Anthropic · skills.sh)
+├── references/
+│   ├── checklist.md      # the audit criteria, loaded on demand
+│   └── principles.md     # the why + sources (Böckeler · ECC · Anthropic · skills.sh)
+├── scripts/
+│   ├── scan.sh           # read-only inventory, run first
+│   └── check_guards.py   # do the PreToolUse guards block when they fail?
+└── tests/                # python3 tests/test_check_guards.py
 ```
 
 That's the anatomy of a strong skill: the orchestrator stays lean; the depth lives one hop away.

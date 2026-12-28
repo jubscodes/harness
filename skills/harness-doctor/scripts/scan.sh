@@ -5,6 +5,7 @@
 #
 # Usage: scripts/scan.sh [REPO_DIR]   (defaults to the current directory)
 set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${1:-.}"
 cd "$ROOT" 2>/dev/null || { echo "scan: cannot enter '$ROOT'" >&2; exit 1; }
 
@@ -47,6 +48,10 @@ if find . -path ./node_modules -prune -o \( -name '*.test.*' -o -name '*.spec.*'
 echo; echo "## Enforcement"
 echo ".claude/hooks/: $(yn .claude/hooks)"
 if grep -rql 'PreToolUse' .claude 2>/dev/null; then echo "PreToolUse hooks: referenced"; else echo "PreToolUse hooks: none"; fi
+if command -v python3 >/dev/null; then
+  echo; echo "## Do the guards block when they fail?"
+  python3 "$HERE/check_guards.py" .
+else echo "guard check: skipped, needs python3"; fi
 
 echo; echo "## Memory & state"
 echo "MEMORY.md: $(yn MEMORY.md)"; echo "STATE.md: $(yn STATE.md)"

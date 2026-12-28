@@ -4,7 +4,7 @@ description: Use when evaluating a repository's Claude Code harness setup — CL
 license: MIT
 metadata:
   author: jubscodes
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Harness Doctor
@@ -16,7 +16,7 @@ Framing: **Agent = Model + Harness.** Guides steer *before* the agent acts (feed
 ## Process
 
 ### 1. Scan (read, don't guess)
-**Run `scripts/scan.sh [repo-dir]` first** — a fast, deterministic inventory (contract · skills · sensors · hooks · memory). Then read what it can't judge — skill *descriptions*, `CLAUDE.md` *content*. Look for:
+**Run `scripts/scan.sh [repo-dir]` first** — a fast, deterministic inventory (contract · skills · sensors · hooks · whether guards block when they fail · memory). Then read what it can't judge — skill *descriptions*, `CLAUDE.md` *content*. Look for:
 - `CLAUDE.md` (also `AGENTS.md`, `.cursor/rules`) — the always-on contract
 - `.claude/skills/*/SKILL.md` — expertise
 - `.claude/commands/`, `.claude/agents/`, `.claude/hooks/`, `.claude/settings*.json`, `.mcp.json`, `rules/`
@@ -41,7 +41,7 @@ After the report, ask which fixes to apply — don't edit unprompted. When appro
 
 ## Principles to judge against
 - **Guides + sensors, before + after** — flag feedforward-only (rules, never verified) and feedback-only (checks, no guidance).
-- **A rule is only hard if a hook blocks it** — prose is a request, a `PreToolUse` hook is enforcement.
+- **A rule is only hard if a hook blocks it** — prose is a request, a `PreToolUse` hook is enforcement. And only if it still blocks when it fails: check what the scan says about each guard.
 - **Keep CLAUDE.md lean** (< ~200 lines) — how-to belongs in skills/rules, not the contract.
 - **Right tool for the job** — flag misplacements (the skill/command/subagent/hook/MCP map is in `references/checklist.md`).
 - **Start cheap** — prefer fast deterministic controls (lint, tests, type-check) before slow/inferential ones (LLM-as-judge).
