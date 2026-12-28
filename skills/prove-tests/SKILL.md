@@ -55,7 +55,8 @@ python3 <this skill's folder>/scripts/prove.py --test "<command for just these t
 ```
 
 - `old` must match exactly once in the file.
-- `expect` is text the **failing** run prints: the assertion message, not the test's name if the runner also lists passing tests. If you can't predict it, run once with your best guess and read the output under `UNCLEAR`. Only copy text that names the behavior you broke.
+- `expect` is text the **failing** run prints: the assertion message, not the test's name if the runner also lists passing tests. If you can't predict it, run once with your best guess and read the output under `UNCLEAR`. Only copy text that names the behavior you broke: a bare `AssertionError` is refused, because any failure prints it.
+- If the break should make the code hang, write `"expect_timeout": true` instead of `expect`, and pass a short `--timeout`.
 - Call the test runner directly. A task runner with its own cache can replay an old pass.
 - Let nothing else edit or test this checkout during the run. In a shared checkout, use a separate worktree.
 
@@ -70,7 +71,7 @@ The script runs the tests clean first, applies one break at a time, restores eac
 | `UNCLEAR` | It failed for another reason, or timed out | Read the output, fix the break or `expect`, run again |
 | `STOPPED` | Nothing could be judged | Fix what the message names |
 
-For `MISSED`, first check that the break changes behavior at all. If no caller could tell the difference, pick another break and say so. Otherwise the usual causes are an assertion that is too loose, a mock that replaces the code you broke, or a setup that never reaches it.
+For `MISSED`, first check that the break changes behavior at all. If no caller could tell the difference, pick another break and say so. If every break is `MISSED`, check that the command really runs these tests. Otherwise the usual causes are an assertion that is too loose, a mock that replaces the code you broke, or a setup that never reaches it.
 
 **Never** loosen `expect`, choose an easier break, or drop a break to get a clean result.
 
