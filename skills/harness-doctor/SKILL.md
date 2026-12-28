@@ -23,6 +23,7 @@ Framing: **Agent = Model + Harness.** Guides steer *before* the agent acts (feed
 - **Sensors:** test setup, linter/formatter config, type-checker, CI (`.github/workflows/`); is it computational (cheap/deterministic) or only inferential?
 - **Memory & state:** `MEMORY.md`, decision/progress logs, ADRs, a `STATE.md`/plan for long tasks
 - **Improvement loop:** skill evals, a learnings log, drift scans — does the harness get better when it fails?
+- **Readiness to work alone:** the scan ends with seven questions about a fresh clone (or run `scripts/check_readiness.py [repo-dir]` alone). Answer every *LOOK* with section 8 of the checklist
 
 For a large repo, spawn an **Explore subagent** to map it so you don't bloat your context.
 
@@ -30,7 +31,7 @@ For a large repo, spawn an **Explore subagent** to map it so you don't bloat you
 Read `references/checklist.md` (the criteria) **and** `references/principles.md` (the *why* + sources) now, and score each dimension against them. Mark every finding **✓ good · ⚠ weak · ✗ missing**, and tag each fix **[cheap]** (deterministic, do first) or **[deeper]**.
 
 ### 3. Report (scannable, in the terminal)
-- **Scorecard** — one line per dimension: Contract · Skills · Guides · Sensors · Enforcement · Memory & State · Improvement loop
+- **Scorecard** — one line per dimension: Contract · Skills · Guides · Sensors · Enforcement · Memory & State · Improvement loop · Ready to work alone
 - **✓ Strengths** — what's already good (keep doing)
 - **⚠ / ✗ Gaps** — each with a one-line concrete fix, ordered **cheapest-deterministic first** ("start cheap")
 - **Top 3 next moves**

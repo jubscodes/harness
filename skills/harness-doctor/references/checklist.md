@@ -66,6 +66,16 @@ Fixes: add a `MEMORY.md` the agent reads/writes [cheap]; add a progress/STATE fi
 - The harness is treated as an **ongoing engineering practice**, not a one-time config
 Fixes: add a "learnings"/decisions log the agent updates after mistakes [cheap]; add 2–3 eval scenarios for a key skill [deeper]; schedule a drift scan [deeper].
 
+## 8. Ready to work alone — what a fresh clone gives an agent
+A cloud session or a scheduled run starts from a fresh clone: no `.env`, no login, nobody to ask. `scan.sh` ends with seven answers. **YES** means a file is there, not that it works. **LOOK** is yours to settle. **NO** goes by file names, so check that the thing isn't there under another name:
+- **Told the command** — only in the README? Claude Code loads `CLAUDE.md`, not the README. One line pointing to it is enough
+- **A way to open the app** — tests prove the code, not the screen. If browser tests need a login, find out which screens work without one, and say so in the recipe
+- **Private accounts** — for each blank key: is there a local stand-in, a test account, or a part of the app that runs without it? Never put a production key in the environment to turn this into a YES
+- **Principles** — read what exists first, it may have another name (a rulebook, ADRs, a design contract). A small or static repo may need none. Useful ones record choices ("we lose precision before we ask for more data"), not descriptions
+- **Upkeep** — a schedule helps only if someone reads its output. Ask about Claude scheduled tasks, they are not in the repo
+- **Proof** — with the user's OK, clone the repo to an empty folder and follow its own instructions. What breaks there breaks for the agent
+Fixes: name the test command in `CLAUDE.md` [cheap]; run `/run-skill-generator`, built into Claude Code, to record how to start the app [cheap]; run the tests on pull requests [cheap]; write the threat model, including the risks you accept [deeper]; schedule upkeep, after the recipe works [deeper].
+
 ## Right tool for the job — flag misplacements
 | If the repo… | it should use… |
 |---|---|

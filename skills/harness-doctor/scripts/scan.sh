@@ -40,7 +40,7 @@ for f in package.json pyproject.toml Cargo.toml go.mod tsconfig.json biome.json 
   [ -f "$f" ] && echo "$f: present"
 done
 [ -d .github/workflows ] && echo "CI: $(find .github/workflows -type f 2>/dev/null | wc -l | tr -d ' ') workflow(s)" || echo "CI: none"
-if find . -path ./node_modules -prune -o \( -name '*.test.*' -o -name '*.spec.*' -o -name '*_test.*' \) -print 2>/dev/null | grep -q .; then
+if find . -path ./node_modules -prune -o \( -name '*.test.*' -o -name '*.spec.*' -o -name '*_test.*' \) -print 2>/dev/null | grep . >/dev/null; then
   echo "test files: found"; else echo "test files: none"; fi
 [ -f package.json ] && command -v node >/dev/null && \
   echo "package.json scripts: $(node -e "try{process.stdout.write(Object.keys(require('./package.json').scripts||{}).join(', ')||'-')}catch(e){process.stdout.write('-')}" 2>/dev/null)"
@@ -57,5 +57,9 @@ echo; echo "## Memory & state"
 echo "MEMORY.md: $(yn MEMORY.md)"; echo "STATE.md: $(yn STATE.md)"
 [ -d logs ] && echo "logs/: present"
 [ -d docs/decisions ] && echo "docs/decisions (ADRs): present"
+
+echo; echo "## Could an agent work here alone, from a fresh clone?"
+if command -v python3 >/dev/null; then python3 "$HERE/check_readiness.py" .
+else echo "readiness check: skipped, needs python3"; fi
 
 echo; echo "# end scan — apply references/checklist.md against this inventory."
