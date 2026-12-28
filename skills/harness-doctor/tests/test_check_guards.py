@@ -402,7 +402,7 @@ class CommandLine(unittest.TestCase):
             p = subprocess.run([*cmd, str(repo.dir)], capture_output=True, text=True,
                                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
             self.assertEqual(p.returncode, 0, p.stderr)
-            self.assertIn("OPEN ONLY IF IT CRASHES", p.stdout)
+            self.assertIn("OPENS IF IT CRASHES", p.stdout)
             self.assertNotIn("FAILS OPEN", p.stdout)
             self.assertIn("1 of 1 hooks lack", p.stdout)
         self.assertEqual(sorted(repo.dir.rglob("*")), before)

@@ -47,7 +47,7 @@ Fixes: state the lint/test command in CLAUDE.md so the agent self-checks [cheap]
 - **The guard blocks when it fails, not only when it works.** `scan.sh` lists each `PreToolUse` guard (or run `scripts/check_guards.py`). Two separate ways to let the action through:
   - *It fails*: a crash, timeout, missing script or exit 1 does not block. Only exit 2 or a `deny` does, unless the hook sets `"onFailure": "block"` (Claude Code 2.1.295 or later; no effect on `async` hooks)
   - *It handles its own error and exits 0*: `|| exit 0`, `except: sys.exit(0)`, `catch {}`, or `CMD=$(jq …)` with no check. `onFailure` can't catch this, because nothing failed
-- **Reading the scan** — *FAILS OPEN* names what lets the action through. *CHECK BY HAND* is a line that may be fine: read it before reporting it. *OPEN ONLY IF IT CRASHES* means only `onFailure` is missing, so fix it where the guard must hold. *No problem found* is not proof
+- **Reading the scan** — *FAILS OPEN* names what lets the action through. *CHECK BY HAND* is a line that may be fine: read it before reporting it. *OPENS IF IT CRASHES* means `onFailure` is missing and no risky line was found: add it where the guard must hold. Neither that nor *No problem found* is proof
 - **Proof** — with the user's OK, feed the guard an event it can't read: `echo '{not json' | .claude/hooks/guard.sh; echo $?` should print 2 (any non-zero code will do if `onFailure` is `"block"`). Read the script first, since this runs it
 - Some guards fail open on purpose, so work never stops on a broken hook. Fine for a style nudge. For money, secrets or production, ask
 - **Config-protection** — the agent can't quietly weaken linter/formatter configs to make a check pass

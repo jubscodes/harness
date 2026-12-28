@@ -10,8 +10,8 @@ A guard can let the action through in two ways:
      nothing failed as far as Claude Code can tell.
 
 FAILS OPEN means the config or the code lets the action through. CHECK BY HAND
-means a line that may let an unreadable event through. OPEN ONLY IF IT CRASHES
-means the code looks fine and only onFailure is missing. These are static checks,
+means a line that may let an unreadable event through. OPENS IF IT CRASHES
+means onFailure is missing and no such line was found. These are static checks,
 so "no problem found" is not proof. Proof is feeding the hook a bad event.
 
 Usage: scripts/check_guards.py [REPO_DIR]   (defaults to the current directory)
@@ -522,7 +522,7 @@ def main():
         lacking += "backup" in kinds
         verdict = ("FAILS OPEN" if kinds - {"check", "backup"} else "CHECK BY HAND" if "check" in kinds
                    else "can't judge from here, read it" if status == "unread"
-                   else "OPEN ONLY IF IT CRASHES" if kinds else "no problem found")
+                   else "OPENS IF IT CRASHES" if kinds else "no problem found")
         print(f"- {label} ({matcher}, {config}): {verdict}")
         for kind, line, msg in found:
             if kind == "backup":       # true of nearly every hook, so said once below
