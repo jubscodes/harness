@@ -334,7 +334,7 @@ class Config(unittest.TestCase):
         self.check(hook(**CLOSED), GOOD, ("guard", []))
 
     def test_missing_on_failure(self):
-        self.check(hook(), GOOD, ("guard", ["setting"]))
+        self.check(hook(), GOOD, ("guard", ["backup"]))
 
     def test_exit_0_on_bad_event(self):
         self.check(hook(**CLOSED), OPEN, ("guard", ["open"]))
@@ -363,7 +363,35 @@ class Config(unittest.TestCase):
 
     def test_exec_form(self):
         h = {"type": "command", "command": "bash", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.sh"]}
-        self.check(h, GOOD, ("guard", ["setting"]))
+        self.check(h, GOOD, ("guard", ["backup"]))
+
+    def test_script_path_with_a_default(self):
+        h = {**hook(**CLOSED), "command": 'bash "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/guard.sh"'}
+        self.check(h, GOOD, ("guard", []))
+
+    def test_exec_keeps_the_exit_code(self):
+        path = '"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.sh'
+        self.check({**hook(**CLOSED), "command": f"test -x {path} && exec {path} || exit 0"}, GOOD, ("guard", []))
+        self.check({**hook(**CLOSED), "command": f"test -x {path} && exec {path}; exit 0"}, GOOD, ("guard", []))
+        self.check({**hook(**CLOSED), "command": f"test -x {path} && {path} || exit 0"}, GOOD, ("guard", ["command"]))
+
+    def test_long_inline_code(self):
+        code = "import json, sys; d = json.load(sys.stdin); " + "x = 1; " * 90 + "sys.exit(2 if 'rm' in str(d) else 0)"
+        self.check({"type": "command", "command": f'python3 -c "{code}"', **CLOSED}, None, ("guard", []))
+
+    def test_file_only_mentioned_by_inline_code(self):
+        inline = "jq -e '.tool_input.file_path | endswith(\"report.py\") | not' >/dev/null || { echo 'Blocked: src/report.py' >&2; exit 2; }"
+        self.check({"type": "command", "command": inline, **CLOSED}, None, ("guard", []))
+
+    def test_variable_claude_code_does_not_set(self):
+        inline = "echo \"$TOOL_INPUT\" | grep -q 'rm -rf' && exit 2 || exit 0"
+        self.check({"type": "command", "command": inline, **CLOSED}, None, ("guard", ["open"]))
+        piped = "echo \"$TOOL_INPUT\" | jq -e '.command | test(\"rm -rf\")' && exit 2 || exit 0"
+        self.check({"type": "command", "command": piped, **CLOSED}, None, ("guard", ["open"]))
+        script = SH + '# can read secrets\nINPUT="${1:-}"\ncase "$INPUT" in *"rm -rf"*) exit 2 ;; esac\n'
+        self.check({**hook(**CLOSED), "command": hook()["command"] + ' "$TOOL_INPUT"'}, script, ("guard", ["open"]))
+        own = SH + 'TOOL_INPUT=$(cat)\ncase "$TOOL_INPUT" in *"rm -rf"*) exit 2 ;; esac\n'
+        self.check(hook(**CLOSED), own, ("guard", []))
 
 
 class CommandLine(unittest.TestCase):
@@ -374,7 +402,9 @@ class CommandLine(unittest.TestCase):
             p = subprocess.run([*cmd, str(repo.dir)], capture_output=True, text=True,
                                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
             self.assertEqual(p.returncode, 0, p.stderr)
-            self.assertIn("FAILS OPEN", p.stdout)
+            self.assertIn("OPENS IF IT CRASHES", p.stdout)
+            self.assertNotIn("FAILS OPEN", p.stdout)
+            self.assertIn("1 of 1 hooks lack", p.stdout)
         self.assertEqual(sorted(repo.dir.rglob("*")), before)
         shutil.rmtree(repo.dir)
 

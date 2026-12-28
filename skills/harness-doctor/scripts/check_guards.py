@@ -9,9 +9,10 @@ A guard can let the action through in two ways:
   2. Its own error handling exits 0. onFailure cannot catch that, because
      nothing failed as far as Claude Code can tell.
 
-FAILS OPEN means the config or the code says so. CHECK BY HAND means a line that
-may let an unreadable event through. These are static checks, so "no problem
-found" is not proof. Proof is feeding the hook a bad event.
+FAILS OPEN means the config or the code lets the action through. CHECK BY HAND
+means a line that may let an unreadable event through. OPENS IF IT CRASHES
+means onFailure is missing and no such line was found. These are static checks,
+so "no problem found" is not proof. Proof is feeding the hook a bad event.
 
 Usage: scripts/check_guards.py [REPO_DIR]   (defaults to the current directory)
 """
@@ -34,6 +35,9 @@ EXIT_2 = r"\bexit\s*\(?\s*2\b|exitCode\s*=\s*2\b|\breturn\s+2\b"
 REFUSES = re.compile(f"{EXIT_2}|{DECISION}")
 # Exits with another error code while talking about blocking: meant to refuse, does not.
 EXIT_OTHER = re.compile(r"\bexit\s*\(?\s*(?:1|[3-9]\d*)\b|exitCode\s*=\s*1\b")
+# Names hooks often read that Claude Code does not set. The event arrives on stdin.
+NEVER_SET = r"(?:CLAUDE_)?TOOL_(?:INPUT|NAME)|CLAUDE_(?:TOOL_INPUT_\w+|FILE_PATHS?)"
+READS_STDIN = re.compile(r"\bcat\b(?!\s+[\"'$/\w.<])|\bjq\b|(?:^|[;&|({]|\bwhile|\bdo|\bthen)\s*(?:IFS=\S*\s+)?read\s|\bstdin\b|/dev/stdin|readFileSync\(\s*0|open\(\s*0", re.M)
 BLOCK_WORDS = re.compile(r"\b(block(ed|ing)?|den(y|ied)|refus\w+|forbidden|not allowed)\b", re.I)
 
 
@@ -378,26 +382,67 @@ CHECKS = {"sh": check_sh, "py": check_py, "js": check_js}
 
 # --- config -----------------------------------------------------------------
 
-def find_script(hook, root):
-    """(path or None, language) of the script a command hook runs."""
-    command = hook.get("command", "")
-    text = re.sub(r"\$\{?(CLAUDE_PROJECT_DIR|CLAUDE_PLUGIN_ROOT)\}?|\$\(git rev-parse --show-toplevel\)|\$PWD\b", str(root), command)
+ROOT_DIR = re.compile(r"\$\{(?:CLAUDE_PROJECT_DIR|CLAUDE_PLUGIN_ROOT)(?::?-[^}]*)?\}|\$(?:CLAUDE_PROJECT_DIR|CLAUDE_PLUGIN_ROOT|PWD)\b"
+                      r"|\$\(git rev-parse --show-toplevel\)")
+OPERATOR = re.compile(r"[;&|()]+")
+# Words that can stand between the start of a command and the script it runs.
+RUNNER = re.compile(r"-.*|\w+=.*|\d+\w?|[!{]|(?:.*/)?(?:ba|z|da)?sh|(?:.*/)?python[\d.]*|(?:.*/)?(?:node|bun|deno|uv|npx|bunx|tsx|env)"
+                    r"|run|exec|command|timeout|nohup|source|\.|if|then|do|else")
+
+
+def is_file(path):
     try:
-        words = shlex.split(text)
+        return path.is_file()
+    except (OSError, ValueError):      # inline code is not a path, and can be too long to ask about
+        return False
+
+
+def script_words(command, args, root):
+    """The words of a command hook that name the program it runs, not the ones it only mentions."""
+    text = ROOT_DIR.sub(lambda m: str(root), command)
+    try:
+        lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
+        lexer.whitespace_split, lexer.commenters = True, ""
+        words = list(lexer)
     except ValueError:
         words = text.split()
-    words += [re.sub(r"\$\{?(CLAUDE_PROJECT_DIR|CLAUDE_PLUGIN_ROOT)\}?", str(root), str(a)) for a in hook.get("args", [])]
+    words += [ROOT_DIR.sub(lambda m: str(root), str(a)) for a in args]
+    found, first = [], True
     for w in words:
+        if OPERATOR.fullmatch(w):
+            first = True
+        elif first and not RUNNER.fullmatch(w):
+            found.append(w)
+            first = False
+    # An unknown runner, such as `mise exec`. If the command refuses by itself, it is the guard.
+    return found if REFUSES.search(command) else found + words
+
+
+def find_script(hook, root):
+    """(path or None, language) of the script a command hook runs."""
+    for w in script_words(hook.get("command", ""), hook.get("args", []), root):
         p = Path(w).expanduser()
         p = p if p.is_absolute() else root / p
-        if p.suffix in SCRIPT_EXT and "$" not in w:
+        if p.suffix in SCRIPT_EXT and not re.search(r"[$\s]", w.replace(str(root), "")):
             return p, SCRIPT_EXT[p.suffix]
-        if "/" in w and p.is_file() and root in p.parents:
+        if "/" in w and is_file(p) and root in p.parents:
             first = p.read_text(errors="replace").split("\n", 1)[0]
             for pat, lang in (("python", "py"), ("node|bun|deno", "js"), (r"\b(ba|z|da)?sh\b", "sh")):
                 if first.startswith("#!") and re.search(pat, first):
                     return p, lang
     return None, "sh"
+
+
+def never_set(code):
+    """A variable the guard judges by, which is always empty because Claude Code does not set it."""
+    piped = re.sub(rf"\b(?:echo|printf)\b[^|\n]*\$\{{?{NEVER_SET}\b[^|\n]*\|\s*\w+", "", code)
+    if READS_STDIN.search(piped):
+        return None
+    for m in re.finditer(rf"\$\{{?({NEVER_SET})\b(?!:?-)|(?:environ|getenv|process\.env)\W+({NEVER_SET})\b", code):
+        name = m.group(1) or m.group(2)
+        if not re.search(rf"\b{name}=", code):
+            return name
+    return None
 
 
 def check_hook(hook, root):
@@ -406,14 +451,14 @@ def check_hook(hook, root):
     fails_closed = hook.get("onFailure") == "block"
     if kind in ("http", "mcp_tool"):
         label = hook.get("url") or f"{hook.get('server')}/{hook.get('tool')}"
-        return "unread", label, [] if fails_closed else [("setting", None, 'no "onFailure": "block"')]
+        return "unread", label, [] if fails_closed else [("backup", None, 'no "onFailure": "block"')]
     if kind != "command":
         return "unread", f"{kind} hook", []
 
     command = hook.get("command", "")
     path, lang = find_script(hook, root)
-    label = str(path.relative_to(root)) if path and root in path.parents else str(path or command[:70])
-    if path and not path.is_file():
+    label = str(path.relative_to(root)) if path and root in path.parents else str(path or " ".join(command.split())[:70])
+    if path and not is_file(path):
         effect = "every call is refused" if fails_closed else "every call goes through"
         return "guard", label, [("missing", None, f"the script does not exist, so {effect}")]
 
@@ -432,8 +477,12 @@ def check_hook(hook, root):
     if hook.get("async") or hook.get("asyncRewake"):
         found.append(("setting", None, "runs in the background, so it can never block"))
     elif not fails_closed:
-        found.append(("setting", None, 'no "onFailure": "block": a crash, timeout or exit 1 lets the action through'))
-    if path and re.search(r"\|\|\s*(true|:|exit\s+0)\s*$|;\s*(true|exit\s+0)\s*$", command):
+        found.append(("backup", None, 'no "onFailure": "block": a crash, timeout or exit 1 lets the action through'))
+    unset = never_set(command + "\n" + code)
+    if unset:
+        found.append(("open", None, f"reads ${unset}, which Claude Code does not set, so it never sees the action. The event arrives on stdin"))
+    # `exec guard.sh || exit 0` keeps the guard's exit code, because exec replaces the shell.
+    if path and not re.search(rf"\bexec\s[^|;&]*{re.escape(path.name)}", command) and re.search(r"\|\|\s*(true|:|exit\s+0)\s*$|;\s*(true|exit\s+0)\s*$", command):
         found.append(("command", None, "the command in settings discards the script's exit code"))
     found += CHECKS[lang](src)
     return "guard", label, found
@@ -464,15 +513,23 @@ def main():
     rows = list(scan(root))
     if not rows:
         print("PreToolUse guards: none configured")
+    lacking = 0
     for config, matcher, status, label, found in rows:
         if status == "other":
             print(f"- {label} ({matcher}): never refuses anything, so not a guard")
             continue
         kinds = {kind for kind, _, _ in found}
-        verdict = "FAILS OPEN" if kinds - {"check"} else "CHECK BY HAND" if kinds else ("can't judge from here, read it" if status == "unread" else "no problem found")
+        lacking += "backup" in kinds
+        verdict = ("FAILS OPEN" if kinds - {"check", "backup"} else "CHECK BY HAND" if "check" in kinds
+                   else "can't judge from here, read it" if status == "unread"
+                   else "OPENS IF IT CRASHES" if kinds else "no problem found")
         print(f"- {label} ({matcher}, {config}): {verdict}")
-        for _, line, msg in found:
+        for kind, line, msg in found:
+            if kind == "backup":       # true of nearly every hook, so said once below
+                continue
             print(f"    {'line ' + str(line) + ': ' if line else ''}{msg}")
+    if lacking:
+        print(f"\n{lacking} of {len(rows)} hooks lack \"onFailure\": \"block\": a crash, timeout or exit 1 lets the action through.")
 
 
 if __name__ == "__main__":
