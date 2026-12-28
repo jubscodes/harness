@@ -18,6 +18,7 @@ It's also a worked example of a **robust skill**: a lean `SKILL.md` orchestrator
 | **Enforcement** | `PreToolUse` **hooks** for hard guarantees (a rule is only hard if a hook blocks it) |
 | **Memory & State** | durable decisions/progress that survive context resets; long-task state |
 | **Improvement loop** | the harness *gets better* — evals, fail→fix→encode, drift monitoring |
+| **Ready to work alone** | what an agent finds in a **fresh clone**: a test command it is told about, a way to open the app, no private accounts, checks on every PR, written principles, scheduled upkeep |
 
 Output is a scannable **scorecard + prioritized fixes** (cheapest, most deterministic first — *start cheap*), then it offers to apply the easy ones.
 
