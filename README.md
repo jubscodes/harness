@@ -14,6 +14,7 @@ For one project only, copy into the project's `.claude/skills/` instead. Every s
 | Skill | What it does |
 |---|---|
 | [harness-doctor](skills/harness-doctor) | Audits a repo's agent harness: CLAUDE.md, skills, hooks, memory, guides and sensors. |
+| [harness-compare](skills/harness-compare) | Runs the same tasks on two versions of your harness and says whether the difference could be chance. |
 | [claude-memory-graph](skills/claude-memory-graph) | Turns every Claude Code memory into one offline, interactive HTML graph. [Live demo](https://jubs.studio/claude-memory-graph/). |
 | [housekeeping](skills/housekeeping) | Evidence-based git and machine cleanup: proves what's merged before removing worktrees and branches. |
 | [design-inspiration](skills/design-inspiration) | Finds visual references (Awwwards, Pinterest, Dribbble, Mobbin and more) and builds a self-contained moodboard. |
