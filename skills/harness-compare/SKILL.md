@@ -12,6 +12,7 @@ See it work first, free and in seconds, with a pretend agent:
 ```bash
 python3 demo.py
 python3 demo.py --leaky-notes   # the same change, hidden by one person's notes
+python3 demo.py --real          # 4 paid runs of Claude Code, limited to US$0.25 each
 ```
 
 ## Steps
@@ -56,6 +57,8 @@ Both versions must be committed. Needs Python 3.9 or newer and git.
 - **Check for leaks.** Add a case that asks for a fact found only in your personal notes. It should fail on both sides.
 - **Check the noise.** Compare a version with itself (`--base main --head main`). Any difference you see is chance.
 - Use another agent with `--agent`: any command that reads the task from stdin and prints its answer.
+
+- **Limit the cost.** For Claude Code, add `--max-budget-usd` to the `--agent` command. It limits each run, not the whole comparison.
 
 ## Reading the result
 
